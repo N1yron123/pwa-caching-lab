@@ -1,0 +1,14 @@
+const $=s=>document.querySelector(s);let deferredPrompt=null;
+function time(v){return v?new Date(v).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Нет данных'}
+function network(){const online=navigator.onLine,s=$('#network-status');s.classList.toggle('offline',!online);s.querySelector('span').textContent=online?'Вы в сети':'Вы офлайн';$('#mode-label').textContent=online?'Онлайн':'Офлайн · кэш'}
+window.addEventListener('online',network);window.addEventListener('offline',network);network();
+function showNews(data){const items=data.items||[];$('#news-list').innerHTML=items.length?items.map(x=>`<article class="news-card"><div class="category">${x.category}</div><h3>${x.title}</h3><p>${x.summary}</p></article>`).join(''):'<div class="loading">Новостей пока нет.</div>';$('#news-count').textContent=items.length+' статей';$('#news-time').textContent=time(data.serverTime)}
+function showTips(data){const items=data.items||[];$('#tips-list').innerHTML=items.length?items.map(x=>`<article class="tip-item"><h3>${x.title}</h3><p>${x.text}</p></article>`).join(''):'<div class="loading">Советов пока нет.</div>';$('#tips-time').textContent=time(data.updatedAt)}
+async function news(){try{const r=await fetch('/api/news');if(!r.ok)throw Error(r.status);showNews(await r.json())}catch(e){$('#news-list').innerHTML='<div class="error-note">Не удалось загрузить новости.</div>';console.warn(e)}}
+async function tips(){try{const r=await fetch('/api/tips');if(!r.ok)throw Error(r.status);showTips(await r.json())}catch(e){$('#tips-list').innerHTML='<div class="error-note">Не удалось загрузить советы.</div>';console.warn(e)}}
+async function refresh(){const b=$('#refresh-btn');b.disabled=true;b.textContent='↻ Обновляем…';await Promise.all([news(),tips()]);b.disabled=false;b.textContent='↻ Обновить данные'}
+$('#refresh-btn').addEventListener('click',refresh);refresh();
+if('serviceWorker'in navigator){addEventListener('load',async()=>{try{const reg=await navigator.serviceWorker.register('/sw.js',{scope:'/'});$('#sw-status').textContent='Service Worker: активен · scope '+new URL(reg.scope).pathname}catch(e){$('#sw-status').textContent='Service Worker: ошибка регистрации';console.error(e)}})}else $('#sw-status').textContent='Service Worker не поддерживается';
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('#install-btn').hidden=false});
+$('#install-btn').addEventListener('click',async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('#install-btn').hidden=true});
+addEventListener('appinstalled',()=>{$('#install-btn').hidden=true;deferredPrompt=null;$('#sw-status').textContent='Приложение установлено'});
